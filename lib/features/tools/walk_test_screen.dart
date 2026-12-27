@@ -60,7 +60,7 @@ class _WalkTestScreenState extends State<WalkTestScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final r = _reading;
-    final grade = r == null ? null : _gradeRoom(context, r.rssi);
+    final grade = _gradeRoom(context, r?.rssi ?? -100);
 
     return Scaffold(
       appBar: AppBar(title: Text(context.t('tools.walk_test'))),
@@ -98,7 +98,7 @@ class _WalkTestScreenState extends State<WalkTestScreen> {
                           textDirection: TextDirection.ltr,
                           style: theme.textTheme.displaySmall?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: grade!.$1,
+                            color: grade.$1,
                           ),
                         ),
                         const SizedBox(height: 8),
