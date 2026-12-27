@@ -30,12 +30,11 @@ jobs:
       - name: Ensure Gradle wrapper exists
         run: |
           if [ ! -f "android/gradlew" ] || [ ! -f "android/gradle/wrapper/gradle-wrapper.jar" ]; then
-            echo "Generating Gradle 8.12 wrapper in isolated temp dir..."
-            mkdir -p /tmp/gw
-            (cd /tmp/gw && gradle wrapper --gradle-version 8.12 --distribution-type all)
-            cp /tmp/gw/gradlew android/gradlew
+            echo "Copying Gradle wrapper from a fresh Flutter Android template..."
+            flutter create --platforms=android --project-name=gw_tmp /tmp/gw_tmp
+            cp /tmp/gw_tmp/android/gradlew android/gradlew
             mkdir -p android/gradle/wrapper
-            cp /tmp/gw/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+            cp /tmp/gw_tmp/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
             chmod +x android/gradlew
           fi
 
