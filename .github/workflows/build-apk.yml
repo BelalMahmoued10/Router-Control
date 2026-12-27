@@ -27,16 +27,15 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Ensure Gradle wrapper exists
+      - name: Sync Gradle wrapper and plugin versions with installed Flutter
         run: |
-          if [ ! -f "android/gradlew" ] || [ ! -f "android/gradle/wrapper/gradle-wrapper.jar" ]; then
-            echo "Copying Gradle wrapper from a fresh Flutter Android template..."
-            flutter create --platforms=android --project-name=gw_tmp /tmp/gw_tmp
-            cp /tmp/gw_tmp/android/gradlew android/gradlew
-            mkdir -p android/gradle/wrapper
-            cp /tmp/gw_tmp/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
-            chmod +x android/gradlew
-          fi
+          flutter create --platforms=android --project-name=gw_tmp /tmp/gw_tmp
+          cp /tmp/gw_tmp/android/gradlew android/gradlew
+          cp /tmp/gw_tmp/android/settings.gradle.kts android/settings.gradle.kts
+          mkdir -p android/gradle/wrapper
+          cp /tmp/gw_tmp/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+          cp /tmp/gw_tmp/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
+          chmod +x android/gradlew
 
       - name: Install Dart dependencies
         run: flutter pub get
