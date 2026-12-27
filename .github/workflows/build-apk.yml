@@ -27,20 +27,20 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Ensure Gradle wrapper exists
+        run: |
+          if [ ! -f "android/gradlew" ] || [ ! -f "android/gradle/wrapper/gradle-wrapper.jar" ]; then
+            echo "Generating Gradle 8.12 wrapper in isolated temp dir..."
+            mkdir -p /tmp/gw
+            (cd /tmp/gw && gradle wrapper --gradle-version 8.12 --distribution-type all)
+            cp /tmp/gw/gradlew android/gradlew
+            mkdir -p android/gradle/wrapper
+            cp /tmp/gw/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+            chmod +x android/gradlew
+          fi
+
       - name: Install Dart dependencies
         run: flutter pub get
-
-      - name: Ensure Gradle wrapper exists
-        working-directory: android
-        run: |
-          if [ ! -f "local.properties" ]; then
-            echo "flutter.sdk=$(dirname "$(dirname "$(which flutter)")")" > local.properties
-          fi
-          if [ ! -f "gradlew" ] || [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
-            echo "Generating Gradle wrapper..."
-            gradle wrapper --gradle-version 8.12 --distribution-type all
-            chmod +x gradlew
-          fi
 
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
