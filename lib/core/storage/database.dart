@@ -7,11 +7,17 @@ class AppDatabase {
 
   final Database db;
 
-  static Future<AppDatabase> open() async {
+  static Future<AppDatabase> open({bool singleInstance = true}) async {
     final path = p.join(await getDatabasesPath(), 'router_control.db');
     final db = await openDatabase(
       path,
       version: 1,
+      singleInstance: singleInstance,
+      onConfigure: (db) async {
+        // WAL mode lets the UI isolate and background workers access SQLite safely together.
+        await db.rawQuery('PRAGMA journal_mode=WAL');
+        await db.rawQuery('PRAGMA busy_timeout=5000');
+      },
       onCreate: (db, _) async {
         final batch = db.batch();
         for (final s in _schemaV1) {

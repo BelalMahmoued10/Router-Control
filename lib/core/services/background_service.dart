@@ -52,6 +52,7 @@ class BackgroundService {
       _periodicTaskUniqueName,
       _periodicTaskName,
       frequency: const Duration(minutes: 15),
+      initialDelay: const Duration(minutes: 15),
       existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
       constraints: Constraints(networkType: NetworkType.connected),
     );
@@ -74,7 +75,7 @@ class BackgroundService {
   }
 
   static Future<void> runTimedUnblock(String? targetMac) async {
-    final db = await AppDatabase.open();
+    final db = await AppDatabase.open(singleInstance: false);
     try {
       final devRepo = DeviceRepository(db);
       final events = EventRepository(db);
@@ -107,7 +108,7 @@ class BackgroundService {
   /// Full periodic background sync: traffic delta, quota alert, new devices,
   /// expired timed blocks, daily schedules, and home-screen widget update.
   static Future<void> runRouterSyncNow() async {
-    final db = await AppDatabase.open();
+    final db = await AppDatabase.open(singleInstance: false);
     try {
       final kv = KvStore(db);
       final snaps = SnapshotRepository(db);
