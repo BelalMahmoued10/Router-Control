@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Allows HTTP to user-configured LAN / VPN router IPs (192.168.x.x, 10.x.x.x, 100.x.x.x).
+         Self-signed HTTPS certificates are still scoped strictly to the active profile host in Dart. -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
