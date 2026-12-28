@@ -16,7 +16,7 @@ class AppInfo {
   static const latestReleaseApi = 'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
 
   // Optional social links — leave empty to hide the button in AboutScreen.
-  static const facebookUrl = '';
+  static const facebookUrl = 'https://www.facebook.com/share/1Cg6yH4swM/';
   static const linkedinUrl = '';
-  static const telegramUrl = '';
+  static const telegramUrl = 'https://t.me/BANMESSI21';
 }
