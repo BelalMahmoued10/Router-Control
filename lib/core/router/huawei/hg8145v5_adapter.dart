@@ -180,9 +180,10 @@ class HuaweiHG8145V5Adapter implements RouterAdapter {
     return [
       for (final d in lan)
         if (byMac[d.mac] case final s?)
+          // Port (SSIDn/LAN) and WifiWorkingModes RSSI from GetLanUserDevInfo win; wlaninfo only fills gaps.
           d.copyWith(
-            kind: s.kind != ConnectionKind.unknown ? s.kind : d.kind,
-            rssi: s.rssi,
+            kind: d.kind != ConnectionKind.unknown ? d.kind : s.kind,
+            rssi: d.rssi ?? s.rssi,
             linkRateMbps: s.linkRateMbps,
           )
         else

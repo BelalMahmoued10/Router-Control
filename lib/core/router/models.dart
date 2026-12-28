@@ -164,6 +164,7 @@ class ConnectedDevice {
     this.rssi,
     this.linkRateMbps,
     this.port,
+    this.wifiMode,
   });
 
   /// Upper-case, colon separated.
@@ -176,6 +177,9 @@ class ConnectedDevice {
   final int? linkRateMbps;
   final String? port;
 
+  /// Router-reported Wi-Fi mode (WifiWorkingModes), e.g. "11ax".
+  final String? wifiMode;
+
   ConnectedDevice copyWith({ConnectionKind? kind, int? rssi, int? linkRateMbps}) => ConnectedDevice(
         mac: mac,
         ip: ip,
@@ -185,6 +189,7 @@ class ConnectedDevice {
         rssi: rssi ?? this.rssi,
         linkRateMbps: linkRateMbps ?? this.linkRateMbps,
         port: port,
+        wifiMode: wifiMode,
       );
 
   Map<String, Object?> toJson() => {
@@ -196,6 +201,7 @@ class ConnectedDevice {
         'rssi': rssi,
         'rate': linkRateMbps,
         'port': port,
+        'mode': wifiMode,
       };
 
   factory ConnectedDevice.fromJson(Map<String, Object?> j) => ConnectedDevice(
@@ -207,6 +213,7 @@ class ConnectedDevice {
         rssi: j['rssi'] as int?,
         linkRateMbps: j['rate'] as int?,
         port: j['port'] as String?,
+        wifiMode: j['mode'] as String?,
       );
 }
 

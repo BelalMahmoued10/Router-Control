@@ -152,30 +152,104 @@ class HuaweiParser {
     );
   }
 
-  /// GetLanUserDevInfo.asp — one USERDevice per host the router knows.
+  static final _statusRe = RegExp(r'^(online|offline)$', caseSensitive: false);
+
+  /// GetLanUserDevInfo.asp. Reads only `var UserDevList = new Array(...)`: the
+  /// page repeats the same hosts as `UserDevinfo` inside if/else branches, which
+  /// would double-count. Falls back to the whole page on firmware without UserDevList.
+  /// Result is de-duplicated by MAC (Online wins) and enriched with RSSI from
+  /// `WifiWorkingModes` matched by MAC, then IP.
   static List<ConnectedDevice> parseLanDevices(String body) {
-    final objs = parseObjects(body, className: 'USERDevice', fallbackParams: const [
+    final defs = parseFunctionDefs(body);
+    final list = extractArrayBody(body, 'UserDevList') ?? body;
+    final objs = parseObjects(list, className: 'USERDevice', extraDefs: defs, fallbackParams: const [
       'domain', 'ipaddr', 'macaddr', 'port', 'iptype', 'devtype', 'devstatus', 'porttype', 'time', 'hostname',
     ]);
-    final out = <ConnectedDevice>[];
+    final modes = parseWifiWorkingModes(body);
+    final modeByMac = {for (final m in modes) if (m.mac != null) m.mac!: m};
+    final modeByIp = {for (final m in modes) if (m.ip != null) m.ip!: m};
+
+    final byMac = <String, ConnectedDevice>{};
     for (final o in objs) {
-      final mac = _firstMatching(o, ['macaddr', 'mac'], macRe);
-      if (mac == null) continue;
+      final rawMac = _firstMatching(o, ['macaddr', 'mac'], macRe);
+      if (rawMac == null) continue;
+      final mac = normalizeMac(rawMac);
+      final ip = _firstMatching(o, ['ipaddr', 'ip'], ipv4Re);
       final port = o.pick(['port']) ?? '';
-      final status = o.pick(['devstatus', 'status']) ?? o.args.firstWhere(
-            (a) => RegExp(r'^(online|offline)$', caseSensitive: false).hasMatch(a),
-            orElse: () => '',
-          );
-      out.add(ConnectedDevice(
-        mac: normalizeMac(mac),
-        ip: _firstMatching(o, ['ipaddr', 'ip'], ipv4Re),
-        hostName: o.pick(['hostname']),
-        online: status.toLowerCase() != 'offline',
-        kind: kindFromPort(port, o.pick(['porttype'])),
+      final named = o.pick(['devstatus', 'status']);
+      final status = (named != null && _statusRe.hasMatch(named))
+          ? named
+          : o.args.firstWhere(_statusRe.hasMatch, orElse: () => '');
+      final mode = modeByMac[mac] ?? (ip == null ? null : modeByIp[ip]);
+      var kind = kindFromPort(port, o.pick(['porttype']));
+      if (kind == ConnectionKind.unknown && mode?.wifiMode != null) kind = kindFromWifiMode(mode!.wifiMode!);
+
+      final d = ConnectedDevice(
+        mac: mac,
+        ip: ip,
+        hostName: o.pick(['hostname', 'userdevalias']),
+        online: status.toLowerCase() == 'online',
+        kind: kind,
+        rssi: mode?.rssi,
         port: port.isEmpty ? null : port,
-      ));
+        wifiMode: mode?.wifiMode,
+      );
+      final prev = byMac[mac];
+      if (prev == null || (!prev.online && d.online) || (prev.online == d.online && prev.ip == null && d.ip != null)) {
+        byMac[mac] = d;
+      }
     }
-    return out;
+    return byMac.values.toList();
+  }
+
+  /// `new stWifiWorkingMode(domain, WifiMode, IPAddress, MacAddress, rssi)`.
+  static List<({String? mac, String? ip, int? rssi, String? wifiMode})> parseWifiWorkingModes(String body) {
+    final src = extractArrayBody(body, 'WifiWorkingModes') ?? body;
+    return [
+      for (final o in parseObjects(src,
+          className: 'stWifiWorkingMode',
+          extraDefs: parseFunctionDefs(body),
+          fallbackParams: const ['domain', 'wifimode', 'ipaddress', 'macaddress', 'rssi']))
+        (
+          mac: _firstMatching(o, ['macaddress', 'macaddr', 'mac'], macRe) == null
+              ? null
+              : normalizeMac(_firstMatching(o, ['macaddress', 'macaddr', 'mac'], macRe)!),
+          ip: _firstMatching(o, ['ipaddress', 'ipaddr', 'ip'], ipv4Re),
+          rssi: int.tryParse(o.pick(['rssi']) ?? ''),
+          wifiMode: o.pick(['wifimode']),
+        ),
+    ];
+  }
+
+  /// Band from a WifiMode string such as "5G" / "2.4GHz"; unknown otherwise.
+  static ConnectionKind kindFromWifiMode(String mode) {
+    final m = mode.toUpperCase();
+    if (m.contains('2.4')) return ConnectionKind.wifi24;
+    if (RegExp(r'(^|[^0-9.])5\s*G').hasMatch(m)) return ConnectionKind.wifi5;
+    return ConnectionKind.unknown;
+  }
+
+  /// Contents between the parentheses of `var <name> = new Array(...)`, or null.
+  static String? extractArrayBody(String src, String varName) {
+    final m = RegExp('var\\s+${RegExp.escape(varName)}\\s*=\\s*new\\s+Array\\s*\\(').firstMatch(src);
+    if (m == null) return null;
+    var depth = 0;
+    for (var i = m.end; i < src.length; i++) {
+      final c = src[i];
+      if (c == '"' || c == "'") {
+        i++;
+        while (i < src.length && src[i] != c) {
+          if (src[i] == '\\') i++;
+          i++;
+        }
+      } else if (c == '(') {
+        depth++;
+      } else if (c == ')') {
+        if (depth == 0) return src.substring(m.end, i);
+        depth--;
+      }
+    }
+    return null;
   }
 
   /// Wi-Fi association tables (wlaninfo.asp / getassociateddeviceinfo.asp).
