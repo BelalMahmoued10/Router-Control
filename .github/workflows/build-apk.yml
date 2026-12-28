@@ -37,6 +37,26 @@ jobs:
           cp /tmp/gw_tmp/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
           chmod +x android/gradlew
 
+      - name: Configure release signing (if GitHub Secrets are present)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets detected — configuring android/key.properties..."
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=release-keystore.jks
+          EOF
+          else
+            echo "Release signing secrets not set — falling back to debug signing."
+          fi
+
       - name: Install Dart dependencies
         run: flutter pub get
 

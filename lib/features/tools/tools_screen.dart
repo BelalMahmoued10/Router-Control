@@ -7,6 +7,7 @@ import '../../l10n/strings.dart';
 import '../../ui/widgets/common.dart';
 import '../dashboard/quota_dialog.dart';
 import '../profiles/profiles_screen.dart';
+import 'about_screen.dart';
 import 'debug_inspector_screen.dart';
 import 'event_log_screen.dart';
 import 'ping_screen.dart';
@@ -153,6 +154,14 @@ class ToolsScreen extends ConsumerWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: _ToolTile(
+              icon: Icons.info_outline_rounded,
+              title: context.t('about.title'),
+              onTap: () => _push(context, const AboutScreen()),
             ),
           ),
         ],

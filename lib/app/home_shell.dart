@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/services/update_service.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/devices/devices_screen.dart';
 import '../features/fiber_wifi/fiber_wifi_screen.dart';
@@ -8,12 +11,18 @@ import '../features/profiles/profiles_screen.dart';
 import '../features/tools/tools_screen.dart';
 import '../l10n/strings.dart';
 import '../ui/widgets/common.dart';
+import 'providers.dart';
 
 final currentTabProvider = StateProvider<int>((ref) => 0);
 
-class HomeShell extends ConsumerWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
+  @override
+  ConsumerState<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends ConsumerState<HomeShell> {
   static const _tabs = [
     DashboardScreen(),
     DevicesScreen(),
@@ -22,7 +31,24 @@ class HomeShell extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    unawaited(_checkUpdateQuietly());
+  }
+
+  Future<void> _checkUpdateQuietly() async {
+    try {
+      final info = await UpdateService.checkForUpdate(force: false, kv: ref.read(kvProvider));
+      if (info != null && mounted) {
+        await showUpdateDialog(context, info);
+      }
+    } catch (_) {
+      // Quiet check: ignore network/API errors when offline.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final index = ref.watch(currentTabProvider);
 
     return Scaffold(
