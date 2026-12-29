@@ -38,11 +38,12 @@ class HuaweiPaths {
       '&RequestFile=html/amp/wlanbasic/WlanBasic.asp';
 }
 
-class HuaweiHG8145V5Adapter implements RouterAdapter {
+class HuaweiHG8145V5Adapter extends RouterAdapter {
   HuaweiHG8145V5Adapter(this.profile, this._password) : _http = RouterHttp.forProfile(profile);
 
   static const modelId = 'huawei_hg8145v5';
   static const modelLabel = 'Huawei HG8145V5 (WE)';
+  static const defaultUrl = 'https://192.168.100.1';
 
   @override
   final RouterProfile profile;
@@ -56,6 +57,9 @@ class HuaweiHG8145V5Adapter implements RouterAdapter {
 
   @override
   Set<RouterCapability> get capabilities => RouterCapability.values.toSet();
+
+  @override
+  RouterCapabilities get routerCapabilities => const RouterCapabilities(supportsOptical: true);
 
   // ------------------------------------------------------------------ session
 

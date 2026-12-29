@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/storage/device_repository.dart';
 import '../../l10n/strings.dart';
+import '../../ui/theme.dart';
 import '../../ui/widgets/common.dart';
 import '../dashboard/quota_dialog.dart';
+import '../gaming/gaming_mode_screen.dart';
 import '../profiles/profiles_screen.dart';
 import 'about_screen.dart';
 import 'debug_inspector_screen.dart';
@@ -29,6 +31,32 @@ class ToolsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          Card(
+            color: AppColors.cyan.withValues(alpha: 0.1),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: AppColors.cyan.withValues(alpha: 0.45)),
+            ),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.cyan.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.sports_esports_rounded, color: AppColors.cyan),
+              ),
+              title: Text(
+                context.t('gaming.title'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(context.t('gaming.card_subtitle')),
+              trailing: const Icon(Icons.chevron_right, color: AppColors.cyan),
+              onTap: () => _push(context, const GamingModeScreen()),
+            ),
+          ),
+          const SizedBox(height: 18),
           SectionHeader(title: context.t('tools.network_section')),
           const SizedBox(height: 8),
           Card(

@@ -8,12 +8,15 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../app/home_shell.dart';
 import '../../app/providers.dart';
 import '../../core/connection/connection_controller.dart';
+import '../../core/router/adapter_registry.dart';
+import '../../core/router/huawei/dg8045_adapter.dart';
 import '../../core/router/models.dart';
 import '../../core/storage/device_repository.dart';
 import '../../core/storage/repositories.dart';
 import '../../l10n/strings.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/common.dart';
+import '../gaming/gaming_mode_screen.dart';
 import '../profiles/profiles_screen.dart';
 import 'dashboard_controller.dart';
 import 'quota_dialog.dart';
@@ -66,7 +69,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               onEdit: () => showQuotaSettingsDialog(context, ref, quota),
             ),
             const SizedBox(height: 12),
-            _SummaryRow(dash: dash),
+            _SummaryRow(dash: dash, conn: conn),
+            const SizedBox(height: 12),
+            _GamingShortcutCard(),
             const SizedBox(height: 12),
             _UsageHistoryCard(
               dailyUsage: dash.dailyUsage,
@@ -119,12 +124,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
-class _ProfileChip extends StatelessWidget {
+class _ProfileChip extends ConsumerWidget {
   const _ProfileChip({required this.conn});
   final RouterConnection conn;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final dotColor = switch (conn.status) {
       LinkStatus.online => AppColors.green,
       LinkStatus.connecting => AppColors.cyan,
@@ -133,7 +138,7 @@ class _ProfileChip extends StatelessWidget {
     };
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilesScreen())),
+      onTap: () => _openQuickSwitcher(context, ref),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         child: Row(
@@ -155,6 +160,110 @@ class _ProfileChip extends StatelessWidget {
             const SizedBox(width: 4),
             const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
           ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openQuickSwitcher(BuildContext context, WidgetRef ref) async {
+    final profiles = await ref.read(profileRepoProvider).all();
+    if (!context.mounted) return;
+    if (profiles.length <= 1) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilesScreen()));
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      ctx.t('profiles.switch_title'),
+                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfilesScreen()));
+                    },
+                    child: Text(ctx.t('profiles.manage')),
+                  ),
+                ],
+              ),
+            ),
+            for (final p in profiles)
+              ListTile(
+                leading: Icon(
+                  p.isVpn ? Icons.vpn_lock_outlined : Icons.router_outlined,
+                  color: conn.profile?.id == p.id ? AppColors.cyan : null,
+                ),
+                title: Text(p.name),
+                subtitle: Text(
+                  '${AdapterRegistry.models[p.model]?.label ?? p.model} · ${p.baseUrl}',
+                  textDirection: TextDirection.ltr,
+                ),
+                trailing: conn.profile?.id == p.id ? const Icon(Icons.check_circle, color: AppColors.green) : null,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  ref.read(connectionProvider.notifier).connect(onlyProfileId: p.id);
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GamingShortcutCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: AppColors.cyan.withValues(alpha: 0.08),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppColors.cyan.withValues(alpha: 0.35)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GamingModeScreen())),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.sports_esports_rounded, color: AppColors.cyan),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.t('gaming.title'),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      context.t('gaming.card_subtitle'),
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.cyan),
+            ],
+          ),
         ),
       ),
     );
@@ -412,24 +521,55 @@ class _QuotaCard extends StatelessWidget {
 }
 
 class _SummaryRow extends ConsumerWidget {
-  const _SummaryRow({required this.dash});
+  const _SummaryRow({required this.dash, required this.conn});
   final DashboardState dash;
+  final RouterConnection conn;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rx = dash.optical?.rxDbm;
-    final grade = dash.optical?.rxGrade ?? SignalGrade.unknown;
-    final (gradeColor, gradeLabel) = gradeStyle(context, grade);
+    final isDg = conn.profile?.model == HuaweiDG8045Adapter.modelId ||
+        (conn.adapter != null && !conn.adapter!.routerCapabilities.supportsOptical);
+
+    final IconData lineIcon;
+    final Color lineColor;
+    final String lineLabel;
+    final String lineValue;
+    final String? lineSub;
+
+    if (isDg) {
+      final dsl = dash.dsl;
+      lineIcon = Icons.cable_rounded;
+      lineLabel = context.t('dsl.summary_line');
+      if (dsl != null && dsl.connected) {
+        final (c, lbl) = gradeStyle(context, dsl.lineGrade);
+        lineColor = c;
+        lineValue = dsl.currentDownKbps == null ? lbl : '${(dsl.currentDownKbps! / 1000).toStringAsFixed(0)} Mbps';
+        lineSub = lbl;
+      } else {
+        lineColor = AppColors.cyan;
+        lineValue = 'AP Mode';
+        lineSub = null;
+      }
+    } else {
+      final rx = dash.optical?.rxDbm;
+      final grade = dash.optical?.rxGrade ?? SignalGrade.unknown;
+      final (gradeColor, gradeLabel) = gradeStyle(context, grade);
+      lineIcon = Icons.sensors_rounded;
+      lineColor = gradeColor;
+      lineLabel = context.t('dash.summary_fiber');
+      lineValue = rx == null ? gradeLabel : '${rx.toStringAsFixed(1)} dBm';
+      lineSub = rx == null ? null : gradeLabel;
+    }
 
     return Row(
       children: [
         Expanded(
           child: _SummaryTile(
-            icon: Icons.sensors_rounded,
-            color: gradeColor,
-            label: context.t('dash.summary_fiber'),
-            value: rx == null ? gradeLabel : '${rx.toStringAsFixed(1)} dBm',
-            sub: rx == null ? null : gradeLabel,
+            icon: lineIcon,
+            color: lineColor,
+            label: lineLabel,
+            value: lineValue,
+            sub: lineSub,
             onTap: () => ref.read(currentTabProvider.notifier).state = 2,
           ),
         ),

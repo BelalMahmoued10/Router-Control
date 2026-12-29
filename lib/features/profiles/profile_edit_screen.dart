@@ -113,7 +113,18 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                 for (final e in AdapterRegistry.models.entries)
                   DropdownMenuItem(value: e.key, child: Text(e.value.label)),
               ],
-              onChanged: _busy ? null : (v) => setState(() => _model = v ?? _model),
+              onChanged: _busy
+                  ? null
+                  : (v) {
+                      if (v == null || v == _model) return;
+                      final knownDefaults = AdapterRegistry.models.values.map((m) => m.defaultUrl).toSet();
+                      setState(() {
+                        _model = v;
+                        if (!_isEdit && (knownDefaults.contains(_url.text.trim()) || _url.text.trim().isEmpty)) {
+                          _url.text = AdapterRegistry.models[v]!.defaultUrl;
+                        }
+                      });
+                    },
             ),
             const SizedBox(height: 12),
             TextFormField(

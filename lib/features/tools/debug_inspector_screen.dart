@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/router/huawei/dg8045_adapter.dart';
 import '../../core/router/huawei/hg8145v5_adapter.dart';
 import '../../core/router/models.dart';
 import '../../l10n/strings.dart';
@@ -16,13 +17,14 @@ class DebugInspectorScreen extends ConsumerStatefulWidget {
 }
 
 class _DebugInspectorScreenState extends ConsumerState<DebugInspectorScreen> {
-  final _path = TextEditingController(text: HuaweiPaths.optic);
+  final _path = TextEditingController();
   String _method = 'GET';
+  String _presetGroup = HuaweiHG8145V5Adapter.modelId;
   bool _busy = false;
   RawResponse? _response;
   String? _error;
 
-  static const _presets = [
+  static const _hgPresets = [
     ('opticinfo.asp', HuaweiPaths.optic, 'GET'),
     ('deviceinfo.asp', HuaweiPaths.deviceInfo, 'GET'),
     ('GetLanUserDevInfo.asp', HuaweiPaths.lanUsers, 'POST'),
@@ -35,6 +37,36 @@ class _DebugInspectorScreenState extends ConsumerState<DebugInspectorScreen> {
     ('reset.asp', HuaweiPaths.reset, 'GET'),
   ];
 
+  static const _dgPresets = [
+    ('deviceinfo', Dg8045Paths.deviceInfo, 'GET'),
+    ('dslinfo', Dg8045Paths.dslInfo, 'GET'),
+    ('HostInfo', Dg8045Paths.hostInfo, 'GET'),
+    ('wlanbasic', Dg8045Paths.wlanBasic, 'GET'),
+    ('wlanadv', Dg8045Paths.wlanAdv, 'GET'),
+    ('wlanguest', Dg8045Paths.wlanGuest, 'GET'),
+    ('wlanwps', Dg8045Paths.wlanWps, 'GET'),
+    ('macfilter', Dg8045Paths.macFilter, 'GET'),
+    ('wan', Dg8045Paths.wan, 'GET'),
+    ('upnp', Dg8045Paths.upnp, 'GET'),
+    ('dns', Dg8045Paths.dns, 'GET'),
+    ('dhcp_static', Dg8045Paths.dhcpStatic, 'GET'),
+    ('firewall', Dg8045Paths.firewall, 'GET'),
+    ('portmapping', Dg8045Paths.portMapping, 'GET'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final activeModel = ref.read(connectionProvider).profile?.model;
+    if (activeModel == HuaweiDG8045Adapter.modelId) {
+      _presetGroup = HuaweiDG8045Adapter.modelId;
+      _path.text = Dg8045Paths.deviceInfo;
+    } else {
+      _presetGroup = HuaweiHG8145V5Adapter.modelId;
+      _path.text = HuaweiPaths.optic;
+    }
+  }
+
   @override
   void dispose() {
     _path.dispose();
@@ -45,6 +77,7 @@ class _DebugInspectorScreenState extends ConsumerState<DebugInspectorScreen> {
   Widget build(BuildContext context) {
     final isOnline = ref.watch(connectionProvider.select((c) => c.isOnline));
     final theme = Theme.of(context);
+    final presets = _presetGroup == HuaweiDG8045Adapter.modelId ? _dgPresets : _hgPresets;
 
     return Scaffold(
       appBar: AppBar(
@@ -66,11 +99,24 @@ class _DebugInspectorScreenState extends ConsumerState<DebugInspectorScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: HuaweiHG8145V5Adapter.modelId, label: Text('HG8145V5')),
+              ButtonSegment(value: HuaweiDG8045Adapter.modelId, label: Text('DG8045')),
+            ],
+            selected: {_presetGroup},
+            onSelectionChanged: (s) => setState(() {
+              _presetGroup = s.first;
+              _path.text = _presetGroup == HuaweiDG8045Adapter.modelId ? Dg8045Paths.deviceInfo : HuaweiPaths.optic;
+              _method = 'GET';
+            }),
+          ),
+          const SizedBox(height: 10),
           Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final p in _presets)
+              for (final p in presets)
                 ActionChip(
                   label: Text(p.$1, style: const TextStyle(fontSize: 11.5)),
                   onPressed: () => setState(() {

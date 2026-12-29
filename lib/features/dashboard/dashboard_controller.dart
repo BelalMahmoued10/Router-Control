@@ -25,6 +25,7 @@ class DashboardState {
     this.cycleBytes = 0,
     this.dailyUsage = const [],
     this.optical,
+    this.dsl,
     this.onlineDevices,
     this.blockedDevices,
     this.lastSync,
@@ -37,6 +38,7 @@ class DashboardState {
   final int cycleBytes;
   final List<DailyUsage> dailyUsage;
   final OpticalInfo? optical;
+  final DslInfo? dsl;
   final int? onlineDevices;
   final int? blockedDevices;
   final DateTime? lastSync;
@@ -51,6 +53,7 @@ class DashboardState {
     int? cycleBytes,
     List<DailyUsage>? dailyUsage,
     OpticalInfo? optical,
+    DslInfo? dsl,
     int? onlineDevices,
     int? blockedDevices,
     DateTime? lastSync,
@@ -64,6 +67,7 @@ class DashboardState {
         cycleBytes: cycleBytes ?? this.cycleBytes,
         dailyUsage: dailyUsage ?? this.dailyUsage,
         optical: optical ?? this.optical,
+        dsl: dsl ?? this.dsl,
         onlineDevices: onlineDevices ?? this.onlineDevices,
         blockedDevices: blockedDevices ?? this.blockedDevices,
         lastSync: lastSync ?? this.lastSync,
@@ -168,13 +172,21 @@ class DashboardController extends Notifier<DashboardState> {
     state = state.copyWith(loading: true, clearError: true);
     final snaps = ref.read(snapshotRepoProvider);
     OpticalInfo? optical = state.optical;
+    DslInfo? dsl = state.dsl;
     int? online = state.onlineDevices;
     int? blocked = state.blockedDevices;
 
-    try {
-      optical = await adapter.getOpticalInfo();
-      await snaps.save('optical', optical.toJson());
-    } catch (_) {}
+    if (adapter.routerCapabilities.supportsOptical) {
+      try {
+        optical = await adapter.getOpticalInfo();
+        await snaps.save('optical', optical.toJson());
+      } catch (_) {}
+    } else if (adapter.routerCapabilities.supportsDsl) {
+      try {
+        dsl = await adapter.getDslInfo();
+        if (dsl != null) await snaps.save('dsl', dsl.toJson());
+      } catch (_) {}
+    }
 
     try {
       final devices = await adapter.getDevices();
@@ -194,6 +206,7 @@ class DashboardController extends Notifier<DashboardState> {
     state = state.copyWith(
       loading: false,
       optical: optical,
+      dsl: dsl,
       onlineDevices: online,
       blockedDevices: blocked,
       lastSync: syncedAt,
@@ -210,6 +223,7 @@ class DashboardController extends Notifier<DashboardState> {
     await _loadUsageFromDb();
     final snaps = ref.read(snapshotRepoProvider);
     OpticalInfo? optical = state.optical;
+    DslInfo? dsl = state.dsl;
     int? online = state.onlineDevices;
     int? blocked = state.blockedDevices;
     DateTime? latest = state.lastSync;
@@ -218,6 +232,11 @@ class DashboardController extends Notifier<DashboardState> {
     if (optSnap != null && optSnap.data is Map) {
       optical = OpticalInfo.fromJson(Map<String, Object?>.from(optSnap.data as Map));
       latest = optSnap.at;
+    }
+    final dslSnap = await snaps.load('dsl');
+    if (dslSnap != null && dslSnap.data is Map) {
+      dsl = DslInfo.fromJson(Map<String, Object?>.from(dslSnap.data as Map));
+      if (latest == null || dslSnap.at.isAfter(latest)) latest = dslSnap.at;
     }
     final devSnap = await snaps.load('devices');
     if (devSnap != null && devSnap.data is List) {
@@ -236,6 +255,7 @@ class DashboardController extends Notifier<DashboardState> {
     state = state.copyWith(
       loading: false,
       optical: optical,
+      dsl: dsl,
       onlineDevices: online,
       blockedDevices: blocked,
       lastSync: latest,
